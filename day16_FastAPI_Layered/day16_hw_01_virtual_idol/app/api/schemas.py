@@ -74,3 +74,15 @@ class ScheduleCreate(BaseModel):
     title: str
     kind: str
     starts_at: str
+
+
+class MessageRequest(BaseModel):
+    message: str
+
+
+class ConversationMessage(BaseModel):
+    message_id: int
+    user_message: str
+    idol_reply: str
+    photo_url: str | None
+    created_at: str

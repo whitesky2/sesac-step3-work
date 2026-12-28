@@ -26,6 +26,19 @@ def find_schedules(
     return connection.execute(query, values).fetchall()
 
 
+def find_next_schedule(
+    connection: sqlite3.Connection, idol_id: int, now: str
+) -> sqlite3.Row | None:
+    """해당 아이돌의 가장 가까운 미래 일정을 찾습니다."""
+    return connection.execute(
+        """SELECT schedule_id, idol_id, title, kind, starts_at
+           FROM schedules
+           WHERE idol_id = ? AND starts_at >= ?
+           ORDER BY starts_at, schedule_id LIMIT 1""",
+        (idol_id, now),
+    ).fetchone()
+
+
 def create_schedule(
     connection: sqlite3.Connection,
     idol_id: int,

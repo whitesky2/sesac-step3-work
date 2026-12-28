@@ -81,6 +81,26 @@ def initialize_database() -> None:
 
             CREATE INDEX IF NOT EXISTS idx_memories_owner
                 ON memories(user_id, idol_id, memory_id);
+
+            CREATE TABLE IF NOT EXISTS conversations (
+                message_id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                idol_id INTEGER NOT NULL REFERENCES idols(idol_id),
+                user_message TEXT NOT NULL,
+                idol_reply TEXT NOT NULL,
+                photo_url TEXT,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_conversations_owner
+                ON conversations(user_id, idol_id, message_id);
+
+            CREATE TABLE IF NOT EXISTS photo_usage (
+                user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                usage_date TEXT NOT NULL,
+                count INTEGER NOT NULL CHECK (count >= 0),
+                PRIMARY KEY (user_id, usage_date)
+            );
             """
         )
 
