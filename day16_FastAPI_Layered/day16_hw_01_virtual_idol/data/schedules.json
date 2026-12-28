@@ -1,0 +1,10 @@
+[
+  {"schedule_number": 1, "idol_number": 1, "title": "새벽 라디오 라이브", "kind": "라이브 방송", "starts_at": "2026-12-30T23:00"},
+  {"schedule_number": 2, "idol_number": 2, "title": "연말 댄스 챌린지", "kind": "라이브 방송", "starts_at": "2026-12-31T21:00"},
+  {"schedule_number": 3, "idol_number": 3, "title": "새해 카운트다운 토크", "kind": "라이브 방송", "starts_at": "2026-12-31T23:30"},
+  {"schedule_number": 4, "idol_number": 1, "title": "온라인 팬미팅", "kind": "팬미팅", "starts_at": "2027-01-09T19:00"},
+  {"schedule_number": 5, "idol_number": 2, "title": "안무 연습 공개", "kind": "라이브 방송", "starts_at": "2027-01-12T20:00"},
+  {"schedule_number": 6, "idol_number": 3, "title": "새 싱글 공개", "kind": "신곡 공개", "starts_at": "2027-01-15T18:00"},
+  {"schedule_number": 7, "idol_number": 1, "title": "편지 읽어 주는 밤", "kind": "라이브 방송", "starts_at": "2027-01-20T22:00"},
+  {"schedule_number": 8, "idol_number": 2, "title": "온라인 팬미팅", "kind": "팬미팅", "starts_at": "2027-01-23T19:00"}
+]

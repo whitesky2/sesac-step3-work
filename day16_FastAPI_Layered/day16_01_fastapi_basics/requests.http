@@ -1,0 +1,145 @@
+# 단계마다 보낼 요청을 모아 둔 파일입니다. 서버를 켠 뒤 요청 위의 Send Request 를 누릅니다.
+# 요청과 요청은 ### 로 나눕니다. TODO 를 확인할 때는 그 단계 맨 아래에 요청을 추가합니다.
+
+@host = http://127.0.0.1:8000
+
+### ========== 1단계: 01_first_app.py ==========
+### 분야 목록
+GET {{host}}/categories
+
+### 경로 매개변수
+GET {{host}}/books/12
+
+### 없는 책: 404
+GET {{host}}/books/999
+
+### 쿼리 스트링
+GET {{host}}/books?keyword=엑셀&max_price=20000
+
+### 둘을 함께
+GET {{host}}/books/12/reviews?min_rating=4
+
+### ========== 2단계: 02_schemas.py ==========
+### 주문하기
+POST {{host}}/orders
+Content-Type: application/json
+
+{
+  "book_number": 12,
+  "quantity": 1
+}
+
+### 수량이 숫자가 아닌 주문: 422
+POST {{host}}/orders
+Content-Type: application/json
+
+{
+  "book_number": 12,
+  "quantity": "한 권"
+}
+
+### ========== 3단계: 03_dependencies.py ==========
+### 책 한 권: 요청마다 DB 연결을 열고 닫기
+GET {{host}}/books/12
+
+### 비회원 상담: 200
+POST {{host}}/guest/chat
+Content-Type: application/json
+
+{
+  "question": "엑셀을 배우고 싶어요"
+}
+
+### 빈 질문: 422
+POST {{host}}/guest/chat
+Content-Type: application/json
+
+{
+  "question": ""
+}
+
+### 공백만 있는 질문: 422
+POST {{host}}/guest/chat
+Content-Type: application/json
+
+{
+  "question": "   "
+}
+
+### 주민등록번호가 든 질문: 400
+POST {{host}}/guest/chat
+Content-Type: application/json
+
+{
+  "question": "주민등록번호 900101-1234567 로 가입해 주세요"
+}
+
+### 키로 고객 확인하기: 200
+GET {{host}}/me
+X-API-Key: hong-key
+
+### 키가 틀린 요청: 401
+GET {{host}}/me
+X-API-Key: wrong-key
+
+### 고객 등록: 받은 api_key 를 아래 @my_key 에 붙여 넣기. 한 번 더 보내면 409
+POST {{host}}/customers
+Content-Type: application/json
+
+{
+  "name": "이영희",
+  "email": "lee@example.com"
+}
+
+### 받은 키로 고객 확인하기: 200
+@my_key = paste-your-key
+
+GET {{host}}/me
+X-API-Key: {{my_key}}
+
+### 키 재발급(TODO 7): 쓰던 키는 401 이 됩니다
+POST {{host}}/me/key
+X-API-Key: {{my_key}}
+
+### 고객 확인, 질문 횟수 확인, 질문 검사를 거치는 상담(TODO 8, 9)
+POST {{host}}/chat
+Content-Type: application/json
+X-API-Key: hong-key
+
+{
+  "question": "엑셀을 배우고 싶어요"
+}
+
+### ---------- 요청이 멈추는 곳(TODO 8, 9 를 채운 뒤) ----------
+### 1. 키가 틀린 질문: 401
+POST {{host}}/chat
+Content-Type: application/json
+X-API-Key: wrong-key
+
+{
+  "question": "엑셀을 배우고 싶어요"
+}
+
+### 2. 비어 있는 질문: 422
+POST {{host}}/chat
+Content-Type: application/json
+X-API-Key: hong-key
+
+{
+  "question": ""
+}
+
+### 3. 1분을 기다린 뒤 이어서 네 번 보내기: 세 번째까지 200, 네 번째 429
+POST {{host}}/chat
+Content-Type: application/json
+X-API-Key: hong-key
+
+{
+  "question": "엑셀을 배우고 싶어요"
+}
+
+### 4. 999번 책 조회: 404
+GET {{host}}/books/999
+
+### 5. 12번 책 조회: 200
+GET {{host}}/books/12

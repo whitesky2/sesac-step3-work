@@ -1,0 +1,9 @@
+# 가상환경과 파이썬이 만드는 캐시
+.venv/
+__pycache__/
+
+# 키
+.env
+
+# 요청을 보내면 생기는 예시 DB
+bookstore.db*
