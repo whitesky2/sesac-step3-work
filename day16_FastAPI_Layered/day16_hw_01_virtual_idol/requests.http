@@ -1,6 +1,18 @@
-# 버추얼 아이돌 챗봇 API 에 보낼 요청입니다. 서버를 켠 뒤 요청 위의 Send Request 를 누릅니다. 3단계부터 단계마다 내 명세의 요청을 더합니다.
+# 버추얼 아이돌 API 확인 요청입니다. 서버를 켠 뒤 요청 위의 Send Request 를 누릅니다.
 
 @host = http://127.0.0.1:8000
 
-### 3단계 아이돌 목록. 주소는 docs/api-spec.md 에 맞게 고칩니다
+### 아이돌 목록 조회. 200, 4명
 GET {{host}}/idols
+
+### 아이돌 상세 조회. 200, 4번 아이돌과 사진 주소
+GET {{host}}/idols/4
+
+### 없는 아이돌 조회. 404
+GET {{host}}/idols/999
+
+### 아이돌과 달로 일정 조회. 200, 1번 아이돌의 2027년 1월 일정 2개
+GET {{host}}/schedules?idol_id=1&month=2027-01
+
+### 잘못된 달 형식. 422
+GET {{host}}/schedules?month=1월
