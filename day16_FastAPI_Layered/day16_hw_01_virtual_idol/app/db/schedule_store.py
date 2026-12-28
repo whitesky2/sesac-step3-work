@@ -24,3 +24,33 @@ def find_schedules(
         ORDER BY starts_at, schedule_id
     """
     return connection.execute(query, values).fetchall()
+
+
+def create_schedule(
+    connection: sqlite3.Connection,
+    idol_id: int,
+    title: str,
+    kind: str,
+    starts_at: str,
+) -> dict[str, int | str] | None:
+    """일정을 추가합니다. 같은 아이돌의 같은 시각이면 None을 돌려줍니다."""
+    with connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO schedules (idol_id, title, kind, starts_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(idol_id, starts_at) DO NOTHING
+            """,
+            (idol_id, title, kind, starts_at),
+        )
+        if cursor.rowcount == 0:
+            return None
+        row = connection.execute(
+            """
+            SELECT schedule_id, idol_id, title, kind, starts_at
+            FROM schedules
+            WHERE schedule_id = ?
+            """,
+            (cursor.lastrowid,),
+        ).fetchone()
+    return dict(row)

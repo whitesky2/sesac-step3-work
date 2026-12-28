@@ -6,19 +6,24 @@ from typing import AsyncIterator
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.api import idols, schedules
+from app.api import auth, idols, manager, memories, schedules
 from app.core.config import PROFILES_DIR
 from app.db.init_db import initialize_database
+from app.services.auth_service import ensure_manager_account
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """앱 시작 때 테이블과 초기 데이터를 준비합니다."""
     initialize_database()
+    ensure_manager_account()
     yield
 
 
 app = FastAPI(title="버추얼 아이돌 챗봇 API", lifespan=lifespan)
 app.include_router(idols.router)
 app.include_router(schedules.router)
+app.include_router(auth.router)
+app.include_router(memories.router)
+app.include_router(manager.router)
 app.mount("/profiles", StaticFiles(directory=PROFILES_DIR), name="profiles")

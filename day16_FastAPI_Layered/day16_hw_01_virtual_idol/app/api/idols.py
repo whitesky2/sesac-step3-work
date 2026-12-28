@@ -1,8 +1,6 @@
 """아이돌 목록과 상세 프로필 API입니다."""
 
-from typing import Annotated
-
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException
 
 from app.api.deps import ConnectionDep
 from app.api.schemas import IdolDetail, IdolSummary
@@ -18,9 +16,7 @@ def read_idols(connection: ConnectionDep) -> list[IdolSummary]:
 
 
 @router.get("/{idol_id}", response_model=IdolDetail)
-def read_idol(
-    idol_id: Annotated[int, Path(ge=1)], connection: ConnectionDep
-) -> IdolDetail:
+def read_idol(idol_id: int, connection: ConnectionDep) -> IdolDetail:
     """번호로 아이돌 프로필을 찾습니다."""
     idol = idol_service.find_idol(connection, idol_id)
     if idol is None:

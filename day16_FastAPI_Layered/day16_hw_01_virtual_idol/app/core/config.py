@@ -8,3 +8,7 @@ DB_PATH = SERVICE_DIR / "idol.db"
 IDOLS_JSON_PATH = DATA_DIR / "idols.json"
 SCHEDULES_JSON_PATH = DATA_DIR / "schedules.json"
 PROFILES_DIR = DATA_DIR / "profiles"
+
+MANAGER_USERNAME = "manager"
+MANAGER_PASSWORD = "manager1234"
+ACCESS_TOKEN_TTL_SECONDS = 60 * 60

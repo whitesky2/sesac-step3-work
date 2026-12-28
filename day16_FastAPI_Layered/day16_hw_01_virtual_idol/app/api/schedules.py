@@ -1,9 +1,8 @@
 """아이돌 일정 목록 API입니다."""
 
 import re
-from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException
 
 from app.api.deps import ConnectionDep
 from app.api.schemas import Schedule
@@ -16,7 +15,7 @@ MONTH_PATTERN = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
 @router.get("", response_model=list[Schedule])
 def read_schedules(
     connection: ConnectionDep,
-    idol_id: Annotated[int | None, Query(ge=1)] = None,
+    idol_id: int | None = None,
     month: str | None = None,
 ) -> list[Schedule]:
     """아이돌 번호와 달을 선택해 일정 목록을 조회합니다."""

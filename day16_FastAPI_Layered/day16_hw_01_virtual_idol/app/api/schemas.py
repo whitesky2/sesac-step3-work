@@ -25,3 +25,52 @@ class Schedule(BaseModel):
     title: str
     kind: str
     starts_at: str
+
+
+class SignupRequest(BaseModel):
+    username: str
+    password: str
+    nickname: str
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class UserMe(BaseModel):
+    user_id: int
+    nickname: str
+    role: str
+
+
+class SignupResponse(BaseModel):
+    user_id: int
+    username: str
+    nickname: str
+    role: str
+
+
+class AuthenticatedUser(BaseModel):
+    user_id: int
+    username: str
+    nickname: str
+    role: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str
+
+
+class Memory(BaseModel):
+    memory_id: int
+    content: str
+    created_at: str
+
+
+class ScheduleCreate(BaseModel):
+    idol_id: int
+    title: str
+    kind: str
+    starts_at: str

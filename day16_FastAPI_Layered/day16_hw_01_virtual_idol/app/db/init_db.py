@@ -1,15 +1,15 @@
 """SQLite 테이블과 JSON 초기 데이터를 준비합니다."""
 
 import json
-import sqlite3
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from app.core.config import IDOLS_JSON_PATH, SCHEDULES_JSON_PATH
 from app.db.connection import open_connection
 
 
-def _read_json(path: Any) -> list[dict[str, Any]]:
+def _read_json(path: Path) -> list[dict[str, Any]]:
     """JSON 파일이 목록인지 확인하고 읽습니다."""
     with path.open(encoding="utf-8") as file:
         data = json.load(file)
@@ -53,55 +53,81 @@ def initialize_database() -> None:
 
             CREATE INDEX IF NOT EXISTS idx_schedules_starts_at
                 ON schedules(starts_at);
+
+            CREATE TABLE IF NOT EXISTS users (
+                user_id INTEGER PRIMARY KEY,
+                username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                password_hash TEXT NOT NULL,
+                nickname TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('fan', 'manager'))
+            );
+
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                expires_at INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_sessions_user_id
+                ON sessions(user_id);
+
+            CREATE TABLE IF NOT EXISTS memories (
+                memory_id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+                idol_id INTEGER NOT NULL REFERENCES idols(idol_id),
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_memories_owner
+                ON memories(user_id, idol_id, memory_id);
             """
         )
 
         idol_count = connection.execute("SELECT COUNT(*) FROM idols").fetchone()[0]
-        if idol_count != 0:
-            return
-
-        idols = _read_json(IDOLS_JSON_PATH)
-        schedules = _read_json(SCHEDULES_JSON_PATH)
-        with connection:
-            connection.executemany(
-                """
-                INSERT INTO idols (
-                    idol_id, name, image, age, personality, speaking_style,
-                    world, look, likes, catchphrase
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                [
-                    (
-                        idol["idol_number"],
-                        idol["name"],
-                        idol["image"],
-                        idol["age"],
-                        idol["personality"],
-                        idol["speaking_style"],
-                        idol["world"],
-                        idol["look"],
-                        json.dumps(idol["likes"], ensure_ascii=False),
-                        idol["catchphrase"],
-                    )
-                    for idol in idols
-                ],
-            )
-            connection.executemany(
-                """
-                INSERT INTO schedules (
-                    schedule_id, idol_id, title, kind, starts_at
-                ) VALUES (?, ?, ?, ?, ?)
-                """,
-                [
-                    (
-                        schedule["schedule_number"],
-                        schedule["idol_number"],
-                        schedule["title"],
-                        schedule["kind"],
-                        _normalize_datetime(schedule["starts_at"]),
-                    )
-                    for schedule in schedules
-                ],
-            )
+        if idol_count == 0:
+            idols = _read_json(IDOLS_JSON_PATH)
+            schedules = _read_json(SCHEDULES_JSON_PATH)
+            with connection:
+                connection.executemany(
+                    """
+                    INSERT INTO idols (
+                        idol_id, name, image, age, personality, speaking_style,
+                        world, look, likes, catchphrase
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            idol["idol_number"],
+                            idol["name"],
+                            idol["image"],
+                            idol["age"],
+                            idol["personality"],
+                            idol["speaking_style"],
+                            idol["world"],
+                            idol["look"],
+                            json.dumps(idol["likes"], ensure_ascii=False),
+                            idol["catchphrase"],
+                        )
+                        for idol in idols
+                    ],
+                )
+                connection.executemany(
+                    """
+                    INSERT INTO schedules (
+                        schedule_id, idol_id, title, kind, starts_at
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            schedule["schedule_number"],
+                            schedule["idol_number"],
+                            schedule["title"],
+                            schedule["kind"],
+                            _normalize_datetime(schedule["starts_at"]),
+                        )
+                        for schedule in schedules
+                    ],
+                )
     finally:
         connection.close()
