@@ -88,7 +88,9 @@ GET {{host}}/products/9
 GET {{host}}/products/999
 
 ### 상품 사진
-GET {{host}}/images/B07F2X8K62.jpg
+# GET {{host}}/images/B07F2X8K62.jpg
+GET {{host}}/images/B00XBC3BF0.jpg
+
 
 ### ========== 완성된 라우터: 분류 routers/categories.py ==========
 ### 의자만 보기
@@ -148,6 +150,10 @@ GET {{host}}/posts?page=0
 ### ========== TODO 2 후기 상세 연결하기: routers/posts.py ==========
 ### TODO 2-1 39번 후기: 200, 본문 전체
 GET {{host}}/posts/39
+
+### TODO 2-1 39번 후기: 200, 본문 전체
+GET {{host}}/posts/39
+Authorization: Bearer {{token}}
 
 ### TODO 2-2 없는 후기: 404, "999번 글을 찾을 수 없습니다."
 GET {{host}}/posts/999

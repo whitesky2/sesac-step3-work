@@ -25,6 +25,12 @@ app = FastAPI(title="온라인 서점")
 # ---------- 설명: 의존성과 Depends ----------
 # 의존성(dependency): 함수가 일할 때 필요한 것입니다. 예: DB 연결, 챗봇, 확인을 마친 고객
 # 의존성 함수: 그 필요한 것을 준비하는 함수입니다. FastAPI 가 먼저 실행해 결과를 엔드포인트 함수에 넣어 줍니다
+# 의존성의 필요성 : 
+# (1) 엔드포인트(API)가 실행되는데 필요한 것을 미리 준비해서 전달
+# - DB 연결, 챗본 준비
+# (2) 엔드포인트(API)가 로직이 실행되기 전에 요청을 검사하고, 조건에 맞지 않으면 걸러내는 역할로도 활용
+# - 로그인이 되어있는지, 요청이 단위 시간동안 너무 많이 했는지 여부 (많이 했다면 차단)
+
 # Depends(함수): 인자에 넣을 값을 준비할 의존성 함수를 지정합니다. Depends(get_connection) 이면 get_connection 이 넘겨준 값이 인자에 들어갑니다
 # Annotated[형식, Depends(함수)]: 값의 형식(타입)과 준비할 함수를 묶습니다. 이름을 붙여 여러 함수에서 다시 씁니다
 # 형식에는 함수가 return 이나 yield 로 넘겨주는 값의 타입을 적습니다
@@ -32,11 +38,16 @@ app = FastAPI(title="온라인 서점")
 # ---------- 예시 1: DB 연결은 요청마다 ----------
 def get_connection() -> Iterator[sqlite3.Connection]:
     """요청마다 DB 연결을 열어 넘겨주고, 요청이 끝나면 닫습니다. SQLite 는 파일을 여는 것이라 보통 1ms 도 걸리지 않습니다."""
+
+    # 준비 단계 : 요청마다 DB를 연결한다.
     print("DB 연결을 엽니다")
     connection = open_connection()
+
     try:
+        # 실행 단계 : 열린 연결을 엔드포인트 함수의 인자로 전달
         yield connection  # 이 값이 엔드포인트 함수의 인자로 들어갑니다
     finally:  # 404 로 끝난 요청에서도 닫습니다
+        # 정리 단계 : API 요청 처리가 끝나면 연결을 닫는다.
         connection.close()
         print("DB 연결을 닫습니다")
 
@@ -208,11 +219,15 @@ def read_me(customer: CustomerDep):
 # ---------- 직접 하기: 키 재발급 ----------
 # 요청 예: POST /me/key, 헤더 X-API-Key: 지금 쓰는 키
 # TODO 7: POST /me/key 요청을 받는 데코레이터를 적습니다
+@app.post("/me/key")
 def reissue_key(customer: CustomerDep, connection: ConnectionDep) -> IssuedKey:
     """키가 남에게 알려졌을 때 새 키를 발급합니다. 쓰던 키로는 더 이상 요청할 수 없습니다."""
     # TODO 7: 새 키를 만들어 customers 테이블에서 이 고객의 키를 바꾸고 commit 한 뒤 IssuedKey 로 답합니다
     # SQL: UPDATE customers SET api_key = ? WHERE customer_number = ?
-    pass
+    api_key = make_api_key()
+    connection.execute("UPDATE customers SET api_key = ? WHERE customer_number = ?", (api_key, customer["customer_number"]))
+    connection.commit()
+    return IssuedKey(api_key=api_key)
 
 
 # ---------- 설명: 429 ----------
@@ -227,25 +242,36 @@ def check_chat_limit(customer: CustomerDep, connection: ConnectionDep) -> dict:
         (customer["customer_number"],),
     ).fetchone()
     # TODO 8: row["count"] 가 customer["chat_limit"] 이상이면 429 와 안내 문장으로 답하고, 아니면 customer 를 돌려줍니다
-    pass
+    if row['count'] >= customer['chat_limit']:
+        raise HTTPException(status_code=429, detail=f"질문은 1분에 {customer['chat_limit']}번까지 보낼 수 있습니다. 잠시 뒤 다시 보내주세요.")
 
+    return customer
 
 AllowedCustomerDep = Annotated[dict, Depends(check_chat_limit)]  # 고객 확인과 질문 횟수 확인을 모두 통과한 고객
 
 
 # 요청 예: POST /chat, 헤더 X-API-Key: hong-key, 본문 {"question": "엑셀을 배우고 싶어요"}
 # TODO 9: POST /chat 요청을 받는 데코레이터를 적습니다
+@app.post("/chat")
 def chat(customer: AllowedCustomerDep, request: CheckedRequestDep, chatbot: ChatbotDep, books: BooksDep, connection: ConnectionDep) -> ChatResponse:
     """고객 확인, 질문 횟수 확인, 질문 검사를 통과한 질문에만 답하고, 질문과 답을 저장합니다."""
     # TODO 9: 챗봇에 질문과 books 를 넘겨 답을 받습니다. 질문과 답을 chats 테이블에 저장하고 commit 한 뒤 ChatResponse 로 답합니다
     # SQL: INSERT INTO chats (customer_number, question, answer) VALUES (?, ?, ?)
-    pass
+    answer = chatbot.answer(request.question, books)
+
+    # 요청과 답변에 대해서 DB에 저장
+    connection.execute("INSERT INTO chats (customer_number, question, answer) VALUES (?, ?, ?)", (customer['customer_number'], request.question, answer))
+    connection.commit()
+    return ChatResponse(answer=answer)
 
 
 # 요청 예: GET /chats, 헤더 X-API-Key: hong-key
 # TODO 10: GET /chats 요청을 받는 데코레이터를 적습니다
+@app.get("/chats")
 def read_my_chats(customer: CustomerDep, connection: ConnectionDep):
     """키의 주인이 나눈 대화만 돌려줍니다."""
     # TODO 10: chats 테이블에서 이 고객의 대화를 모두 읽어 돌려줍니다
     # SQL: SELECT question, answer FROM chats WHERE customer_number = ? ORDER BY chat_number
-    pass
+    result = connection.execute("SELECT question, answer FROM chats WHERE customer_number = ? ORDER BY chat_number", (customer['customer_number'])).fetchall()
+    print(f"ddd: {customer['customer_number']}")
+    return result

@@ -73,6 +73,9 @@ class ReviewRequest(BaseModel):
     """POST /reviews 의 요청 본문입니다."""
 
     # TODO 5: 책 번호 book_number, 1 이상 5 이하인 별점 rating, 한 글자 이상인 후기 comment 를 적습니다
+    book_number: int
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(min_length=10) # 후기 글은 최소 10자 이상
 
 
 class ReviewResponse(BaseModel):
@@ -84,8 +87,24 @@ class ReviewResponse(BaseModel):
 
 # 요청 예: POST /reviews, 본문 {"book_number": 12, "rating": 5, "comment": "설명이 쉽습니다"}
 # TODO 6: POST /reviews 요청을 받는 데코레이터를 적습니다
+@app.post("/reviews")
 def create_review(review: ReviewRequest) -> ReviewResponse:
     """후기를 저장하고 후기 번호와 별점을 돌려줍니다."""
     # TODO 6: 받은 후기를 reviews 테이블에 저장하고 ReviewResponse 로 답합니다. 책 번호가 있는지는 확인하지 않아도 됩니다
     # SQL: INSERT INTO reviews (book_number, rating, comment) VALUES (?, ?, ?) RETURNING *
-    pass
+    connection = open_connection()
+    book = connection.execute("SELECT * FROM books WHERE book_number = ?", (review.book_number,)).fetchone()
+
+    # 잘못된 책에 대해서 리뷰를 달 경우 404 에러 발생
+    if book is None:
+        connection.close()
+        raise HTTPException(status_code=404, detail=f"{review.book_number}번 책을 찾을 수 없습니다.")
+
+    # 댓글을 DB에 저장
+    saved = connection.execute(
+        "INSERT INTO reviews (book_number, rating, comment) VALUES (?, ?, ?) RETURNING *",
+        (review.book_number, review.rating, review.comment),
+    ).fetchone()  # RETURNING * 는 방금 저장한 행을 돌려줍니다. order_number 는 DB 가 정합니다
+    connection.commit()  # 여기까지 해야 DB 파일에 저장됩니다
+    connection.close()
+    return ReviewResponse.model_validate(saved)  # 저장한 행에서 응답 스키마에 있는 값만 담습니다(total_cost 는 빠짐)

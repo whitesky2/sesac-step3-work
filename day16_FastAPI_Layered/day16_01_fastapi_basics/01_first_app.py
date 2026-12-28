@@ -28,7 +28,7 @@ app = FastAPI(title="온라인 서점")  # title 은 /docs 화면의 제목입�
 @app.get("/")
 def read_root():
     """서점 인사말을 돌려줍니다."""
-    return {"message": "온라인 서점 API 입니다"}  # 딕셔너리는 JSON 응답 본문이 됩니다
+    return {"message": "숙대 온라인 서점 API 입니다"}  # 딕셔너리는 JSON 응답 본문이 됩니다
 
 
 # ---------- 예시 2: DB 에서 읽은 분야 목록 ----------
@@ -103,26 +103,40 @@ def read_reviews(book_number: int, min_rating: int = 1):
 # ---------- 직접 하기 ----------
 # 함수마다 위에 데코레이터를 적고, pass 를 지우고 본문을 채웁니다
 # TODO 1: GET /notices 요청을 받는 데코레이터를 적습니다
+@app.get("/notices")
 def read_notices():
     """공지 목록을 돌려줍니다."""
     # TODO 1: notices 테이블에서 공지를 모두 읽어 돌려줍니다
     # SQL: SELECT title, content FROM notices ORDER BY notice_number
-    pass
+    connection = open_connection()
+    notices = connection.execute("SELECT title, content FROM notices ORDER BY notice_number").fetchall()
+    connection.close()
+    return notices
 
 
 # TODO 2: GET /orders/501 처럼 주문 번호가 든 요청을 받는 데코레이터를 적습니다
+@app.get("/orders/{order_number}")
 def read_order(order_number: int):
     """번호로 주문 한 건을 돌려줍니다."""
     # TODO 2: orders 테이블에서 번호가 같은 주문 한 건을 읽어 돌려줍니다
+    connection = open_connection()
     # SQL: SELECT order_number, customer_number, book_number, status FROM orders WHERE order_number = ?
+    order = connection.execute("SELECT order_number, customer_number, book_number, status FROM orders WHERE order_number = ?", (order_number,)).fetchone()
+    connection.close()
     # TODO 3: 없는 번호면 404 와 안내 문장으로 답합니다
-    pass
+    if order is None:
+        raise HTTPException(status_code=404, detail=f"{order_number}번 주문을 찾을 수 없습니다.")
+    return order
 
 
 # TODO 4: GET /orders 요청을 받는 데코레이터를 적습니다
-def search_orders():
+@app.get("/orders")
+def search_orders(status: str = "배송 중"):
     """배송 상태가 같은 주문을 돌려줍니다."""
     # TODO 4: 쿼리 스트링으로 받을 인자 status 를 더합니다. 기본값은 "배송 중" 입니다
     # orders 테이블에서 배송 상태가 같은 주문을 모두 읽어 돌려줍니다
     # SQL: SELECT order_number, customer_number, book_number, status FROM orders WHERE status = ? ORDER BY order_number
-    pass
+    connection = open_connection()
+    orders = connection.execute("SELECT order_number, customer_number, book_number, status FROM orders WHERE status = ? ORDER BY order_number", (status,)).fetchall()
+    connection.close()
+    return orders
