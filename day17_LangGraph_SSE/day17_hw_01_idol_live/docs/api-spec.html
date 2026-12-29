@@ -72,6 +72,12 @@
     .codes { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
     .status { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 8px; background: var(--soft); border: 1px solid var(--line); font-size: .77rem; }
     .status b { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .event-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: .82rem; }
+    .event-table th, .event-table td { padding: 8px 9px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+    .event-table th { background: var(--soft); font-size: .75rem; }
+    .event-table code { overflow-wrap: anywhere; }
+    .scenario + .scenario { margin-top: 18px; }
+    .scenario h4 { margin: 0; font-size: .9rem; }
     .subnote { margin: 10px 0 0; color: var(--muted); font-size: .8rem; }
     .notes { margin-top: 70px; padding-top: 20px; border-top: 3px solid var(--ink); }
     .notes h2 { margin: 0 0 22px; font-size: 2rem; letter-spacing: -.045em; }
@@ -259,6 +265,45 @@ Content-Type: application/json
 }</pre></div></div>
           <div class="codes"><span class="status"><b>201</b> 대화 저장 및 답변 생성</span><span class="status"><b>401</b> 인증 실패</span><span class="status"><b>404</b> 아이돌이 없음</span><span class="status"><b>422</b> 말이 비었거나 공백뿐임</span></div>
         </article>
+        <article class="card" id="send-message-stream">
+          <div class="endpoint"><span class="method post">POST</span><code class="path">/idols/{idol_id}/messages/stream</code></div>
+          <p class="purpose">기존 대화 API와 같은 말을 받아, 아이돌의 답을 SSE 이벤트로 차례로 보냅니다. 기존 <code>POST /idols/{idol_id}/messages</code>는 그대로 둡니다.</p>
+          <dl class="meta"><dt>쓰는 사람</dt><dd>로그인한 회원</dd><dt>경로·요청 값</dt><dd><code>idol_id</code> · 기존 API와 같은 JSON <code>{"message": "..."}</code> · <code>Authorization: Bearer {token}</code></dd><dt>응답 형식</dt><dd>SSE 스트림. 이벤트마다 <code>event</code> 이름과 JSON <code>data</code>를 보냅니다.</dd></dl>
+          <div>
+            <h3>인사했을 때 · 도구를 쓰지 않는 답</h3>
+            <table class="event-table">
+              <thead><tr><th>순서</th><th>이벤트 이름</th><th>내용 예시 (data)</th><th>보내는 때</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td><code>text</code></td><td><code>{"text":"안녕! 오늘도 와 줘서 고마워."}</code></td><td>답 글이 나올 때마다</td></tr>
+                <tr><td>2</td><td><code>done</code></td><td><code>{"photo_url":null}</code></td><td>답 글을 모두 보낸 뒤, 답이 끝났음을 알릴 때</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="scenario">
+            <h3>일정을 물었을 때</h3>
+            <table class="event-table">
+              <thead><tr><th>순서</th><th>이벤트 이름</th><th>내용 예시 (data)</th><th>보내는 때</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td><code>status</code></td><td><code>{"message":"일정을 찾고 있습니다"}</code></td><td>일정 도구를 호출하기 직전</td></tr>
+                <tr><td>2</td><td><code>text</code></td><td><code>{"text":"다음 라이브는 12월 30일 밤 11시야!"}</code></td><td>답 글이 나올 때마다</td></tr>
+                <tr><td>3</td><td><code>done</code></td><td><code>{"photo_url":null}</code></td><td>답 글을 모두 보낸 뒤, 답이 끝났음을 알릴 때</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="scenario">
+            <h3>사진을 부탁했을 때</h3>
+            <table class="event-table">
+              <thead><tr><th>순서</th><th>이벤트 이름</th><th>내용 예시 (data)</th><th>보내는 때</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td><code>status</code></td><td><code>{"message":"사진을 그리고 있습니다"}</code></td><td>사진 도구를 호출하기 직전, 사진 생성을 시작하기 전</td></tr>
+                <tr><td>2</td><td><code>text</code></td><td><code>{"text":"오늘의 사진을 준비하고 있어!"}</code></td><td>답 글이 나올 때마다</td></tr>
+                <tr><td>3</td><td><code>done</code></td><td><code>{"photo_url":"/photos/example.png"}</code></td><td>답 글을 모두 보낸 뒤, 답이 끝났음을 알릴 때. 사진이 없으면 주소는 <code>null</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="codes"><span class="status"><b>200</b> SSE 스트림 시작</span><span class="status"><b>401</b> 토큰이 없거나 틀리거나 만료됨</span><span class="status"><b>404</b> 아이돌이 없음</span><span class="status"><b>422</b> 말이 비었거나 공백뿐임</span></div>
+          <p class="subnote">401·404·422는 스트림 이벤트를 보내기 전에 HTTP 상태 코드로 응답합니다. 예시 문구와 사진 주소는 형식 설명용입니다.</p>
+        </article>
         <article class="card" id="conversation-history">
           <div class="endpoint"><span class="method get">GET</span><code class="path">/idols/{idol_id}/messages</code></div>
           <p class="purpose">로그인한 회원이 해당 아이돌과 나눈 대화와 받은 사진 주소를 조회합니다.</p>
@@ -338,8 +383,9 @@ Content-Type: application/json
         <div class="note"><h3>의존성·보안 검토</h3><ul><li>01절과 AGENTS 규칙에 맞춰 FastAPI, 표준 라이브러리, SQLite로 시작하면 추가 패키지가 필요하지 않습니다. 토큰 서명·비밀번호 해시 구현 방식을 정할 때는 보안 검토와 의존성 선택이 필요합니다.</li><li>가입 비밀번호는 응답이나 로그에 넣지 말고 안전한 단방향 해시로 저장합니다. 로그인과 모든 보호 경로에서 토큰 유효성·만료를 확인합니다.</li><li>매니저 계정은 README에 정한 시작 계정으로 초기화하되, 비밀번호를 응답·로그에 노출하지 않습니다.</li></ul></div>
         <div class="note"><h3>데이터·예외 처리 검토</h3><ul><li>달은 정확히 <code>YYYY-MM</code>인지 확인하고, 일정 시각은 ISO 8601로 파싱합니다. 잘못된 값은 422로 통일합니다.</li><li>일정 충돌 판정은 같은 아이돌의 동일한 시작 시각으로 제안했습니다. 필요하면 “시간이 겹침”의 범위를 검토해 정합니다.</li><li>대화와 메모 조회·삭제는 토큰의 회원 ID와 아이돌 ID를 함께 조건으로 삼아 다른 팬의 데이터를 반환하지 않도록 합니다.</li><li>등록 직후 DB 저장 실패 등 예상 밖 오류는 내부 로그에 남기되, 응답에는 비밀 정보나 내부 경로를 노출하지 않습니다.</li></ul></div>
         <div class="note"><h3>응답 모양에서 정할 것</h3><p>예시에서는 기존 JSON 필드 <code>idol_number</code>, <code>schedule_number</code>를 API에서 읽기 쉬운 <code>idol_id</code>, <code>schedule_id</code>로 표현했습니다. 구현 전 DB 이름과 맞출지 결정하세요. 사진은 주소만 반환하고, 대화 응답의 사진 주소는 없을 때 <code>null</code>입니다.</p></div>
+        <div class="note"><h3>실시간 대화 API 제안</h3><ul><li>기존 경로와 역할이 겹치지 않도록 <code>POST /idols/{idol_id}/messages/stream</code>을 제안했습니다. 요청 본문과 인증 방식은 기존 대화 API와 같습니다.</li><li><code>status</code>는 도구를 호출하기 직전에, <code>text</code>는 답 글이 생성될 때마다, <code>done</code>은 답이 끝날 때 보냅니다. 화면은 <code>done</code>의 <code>photo_url</code>에서 사진이 있는지 확인할 수 있습니다.</li><li>토큰 확인, 아이돌 확인, 공백 메시지 검증은 스트림을 열기 전에 끝내 401, 404, 422를 반환합니다. 스트림이 시작된 뒤의 오류 이벤트는 README 01절에서 정하지 않아 이 제안에는 넣지 않았습니다.</li></ul></div>
       </div>
-      <div class="callout"><strong>이 페이지는 검토용 제안입니다.</strong> API 코드는 포함하지 않았습니다. 특히 경로 이름, 대화 내역의 시간순 정렬, 일정 시각 충돌 기준, ID 필드 이름을 검토한 뒤 최종 명세를 정하세요.</div>
+      <div class="callout"><strong>이 페이지는 검토용 제안입니다.</strong> API 코드는 포함하지 않았습니다. 특히 실시간 API 경로, 이벤트 이름·내용·순서와 스트림 시작 뒤 오류 처리 범위를 검토한 뒤 최종 명세를 정하세요.</div>
     </section>
     <footer>단일 HTML · 외부 라이브러리와 네트워크 요청 없음 · 브라우저에서 파일을 열어 확인할 수 있습니다.</footer>
   </main>
