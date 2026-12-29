@@ -74,21 +74,58 @@ if history is not None:
 
 message = st.chat_input("아이돌에게 말을 걸어 보세요", key=f"chat_input_{idol_id}")
 if message:
-    wait_text = (
-        "사진을 준비하고 있어요. 보통 1분 정도 걸립니다."
-        if any(word in message for word in ("사진", "그림", "그려"))
-        else "아이돌이 답하고 있어요. 사진 요청이면 조금 더 걸릴 수 있어요."
-    )
+    with st.chat_message("user"):
+        st.write(message)
+
+    status = None
     try:
-        with st.spinner(wait_text):
-            api_client.request(
-                "POST",
-                f"/idols/{idol_id}/messages",
-                body={"message": message},
-                timeout=api_client.CHAT_TIMEOUT_SECONDS,
-            )
+        with st.chat_message("assistant", avatar=api_client.absolute_url(idol["image_url"])):
+            status = st.status("아이돌이 답하고 있어요", expanded=True)
+            stream_state: dict[str, str | None | bool] = {
+                "done": False,
+                "photo_url": None,
+            }
+
+            def text_chunks():
+                for event_name, data in api_client.stream_request(
+                    f"/idols/{idol_id}/messages/stream",
+                    body={"message": message},
+                    timeout=api_client.CHAT_TIMEOUT_SECONDS,
+                ):
+                    if not isinstance(data, dict):
+                        raise api_client.ApiError(None, "실시간 응답을 읽지 못했습니다.")
+                    if event_name == "status":
+                        label = data.get("message")
+                        if not isinstance(label, str):
+                            raise api_client.ApiError(None, "진행 안내를 읽지 못했습니다.")
+                        if "사진" in label:
+                            label = f"{label}. 보통 1분 정도 걸려요. 완료되면 사진을 보여 드릴게요."
+                        status.update(label=label, state="running", expanded=True)
+                    elif event_name == "text":
+                        text = data.get("text")
+                        if isinstance(text, str) and text:
+                            yield text
+                    elif event_name == "done":
+                        photo_url = data.get("photo_url")
+                        if photo_url is not None and not isinstance(photo_url, str):
+                            raise api_client.ApiError(None, "사진 주소를 읽지 못했습니다.")
+                        stream_state["photo_url"] = photo_url
+                        stream_state["done"] = True
+
+                if not stream_state["done"]:
+                    raise api_client.ApiError(
+                        None, "답이 끝나기 전에 실시간 연결이 종료되었습니다."
+                    )
+
+            st.write_stream(text_chunks())
+            status.update(label="답변 완료", state="complete", expanded=False)
+            photo_url = stream_state["photo_url"]
+            if isinstance(photo_url, str):
+                st.image(api_client.absolute_url(photo_url))
         st.rerun()
     except api_client.ApiError as error:
+        if status is not None:
+            status.update(label="답변을 완료하지 못했습니다", state="error", expanded=True)
         api_client.show_error(error)
 
 with st.expander("내가 알려 준 것"):

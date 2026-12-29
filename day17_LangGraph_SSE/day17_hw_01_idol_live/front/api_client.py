@@ -1,6 +1,8 @@
 """Streamlit 화면에서 FastAPI를 호출하는 공통 함수입니다."""
 
+import json
 import os
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
@@ -53,6 +55,63 @@ def request(
     if response.status_code == 204:
         return None
     return response.json()
+
+
+def stream_request(
+    path: str,
+    *,
+    body: dict[str, Any],
+    token: str | None = None,
+    timeout: float = CHAT_TIMEOUT_SECONDS,
+) -> Iterator[tuple[str, Any]]:
+    """SSE 응답을 (event 이름, JSON data) 순서로 전달합니다."""
+    headers = {"Accept": "text/event-stream"}
+    access_token = token or st.session_state.get("access_token")
+    if access_token:
+        headers["Authorization"] = f"Bearer {access_token}"
+
+    try:
+        with httpx.stream(
+            "POST",
+            f"{API_BASE_URL}{path}",
+            headers=headers,
+            json=body,
+            timeout=timeout,
+        ) as response:
+            if not response.is_success:
+                try:
+                    detail = response.json().get("detail", "요청을 처리하지 못했습니다.")
+                except (ValueError, AttributeError):
+                    detail = "요청을 처리하지 못했습니다."
+                raise ApiError(response.status_code, detail)
+
+            event_name = "message"
+            data_lines: list[str] = []
+            for line in response.iter_lines():
+                if not line:
+                    if data_lines:
+                        try:
+                            data = json.loads("\n".join(data_lines))
+                        except json.JSONDecodeError as error:
+                            raise ApiError(None, "실시간 응답을 읽지 못했습니다.") from error
+                        yield event_name, data
+                    event_name = "message"
+                    data_lines = []
+                elif line.startswith(":"):
+                    continue
+                elif line.startswith("event:"):
+                    event_name = line[6:].strip()
+                elif line.startswith("data:"):
+                    data_lines.append(line[5:].lstrip())
+
+            if data_lines:
+                try:
+                    data = json.loads("\n".join(data_lines))
+                except json.JSONDecodeError as error:
+                    raise ApiError(None, "실시간 응답을 읽지 못했습니다.") from error
+                yield event_name, data
+    except httpx.RequestError as error:
+        raise ApiError(None, "실시간 대화 연결이 끊겼습니다.") from error
 
 
 def absolute_url(path: str) -> str:
