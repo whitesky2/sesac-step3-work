@@ -1,13 +1,33 @@
 """로그인한 팬의 아이돌 대화와 대화 기록 API입니다."""
 
-from fastapi import APIRouter, HTTPException, status
+import logging
+from collections.abc import AsyncIterator
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.api.deps import ConnectionDep, CurrentUserDep
 from app.api.schemas import ConversationMessage, MessageRequest
 from app.core.deps import AgentRegistryDep
+from app.db.connection import open_connection
 from app.services import chat_service, idol_service
 
 router = APIRouter(tags=["대화·메모"])
+logger = logging.getLogger(__name__)
+
+
+def validate_stream_message(
+    idol_id: int,
+    body: MessageRequest,
+    connection: ConnectionDep,
+) -> str:
+    """SSE 응답이 열리기 전에 아이돌과 메시지를 검증합니다."""
+    if idol_service.find_idol(connection, idol_id) is None:
+        raise HTTPException(status_code=404, detail="아이돌을 찾을 수 없습니다.")
+    if not body.message.strip():
+        raise HTTPException(status_code=422, detail="말은 공백만 보낼 수 없습니다.")
+    return body.message.strip()
 
 
 @router.post(
@@ -31,6 +51,37 @@ def send_message(
         connection, registry, current_user.user_id, idol_id, body.message.strip()
     )
     return ConversationMessage(**result)
+
+
+@router.post(
+    "/idols/{idol_id}/messages/stream",
+    response_class=EventSourceResponse,
+)
+async def stream_message(
+    idol_id: int,
+    message: Annotated[str, Depends(validate_stream_message)],
+    current_user: CurrentUserDep,
+    registry: AgentRegistryDep,
+) -> AsyncIterator[ServerSentEvent]:
+    """아이돌 답을 status, text, done SSE 이벤트로 보냅니다."""
+    connection = open_connection()
+    try:
+        async for event_name, data in chat_service.stream_chat(
+            connection,
+            registry,
+            current_user.user_id,
+            idol_id,
+            message,
+        ):
+            yield ServerSentEvent(event=event_name, data=data)
+    except Exception:
+        logger.exception(
+            "stream_chat_failed user_id=%s idol_id=%s",
+            current_user.user_id,
+            idol_id,
+        )
+    finally:
+        connection.close()
 
 
 @router.get(

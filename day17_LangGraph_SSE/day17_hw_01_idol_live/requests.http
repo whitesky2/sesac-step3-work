@@ -1,7 +1,7 @@
 # 버추얼 아이돌 API 확인 요청입니다. 서버를 켠 뒤 요청 위의 Send Request 를 누릅니다.
 
 @host = http://127.0.0.1:8000
-@fanToken = GTE_AX_Y7Z0gsnzioXM1w1zOugCd_9wHJ2wKndekXJ8
+@fanToken = PtN9sfHYRwb_XqAl9FnJYGBcxBpwnBZ7YihC7i5LVvk
 @managerToken = 06HI54T2HPSSJMyn5mwwhi9l0Yz5BiPxTLEkGFjoLwI
 
 ### 아이돌 목록 조회. 200, 4명
@@ -276,3 +276,47 @@ Authorization: Bearer {{fanToken}}
 ### 없는 아이돌의 대화 기록. 404
 GET {{host}}/idols/999/messages
 Authorization: Bearer {{fanToken}}
+
+### 실시간 대화. 200, status(도구를 쓸 때) → text(답 글 조각) → done
+POST {{host}}/idols/1/messages/stream
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{
+  "message": "다음 라이브 언제야?"
+}
+
+### 실시간 사진 대화. 200, status가 사진 생성보다 먼저 옴. Codex로 사진을 만드니 수동 실행은 한 번만
+POST {{host}}/idols/1/messages/stream
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{
+  "message": "새벽 라디오 하는 모습 사진으로 보내 줘"
+}
+
+### 실시간 대화에 토큰 없이 요청. 401, SSE 이벤트 전에 HTTP 상태 코드
+POST {{host}}/idols/1/messages/stream
+Content-Type: application/json
+
+{
+  "message": "안녕"
+}
+
+### 없는 아이돌에게 실시간 대화. 404, SSE 이벤트 전에 HTTP 상태 코드
+POST {{host}}/idols/999/messages/stream
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{
+  "message": "안녕"
+}
+
+### 공백만 있는 실시간 대화. 422, SSE 이벤트 전에 HTTP 상태 코드
+POST {{host}}/idols/1/messages/stream
+Authorization: Bearer {{fanToken}}
+Content-Type: application/json
+
+{
+  "message": "   "
+}
