@@ -1,0 +1,76 @@
+# 단계마다 보낼 요청을 모아 둔 파일입니다. 서버를 켠 뒤 요청 위의 Send Request 를 누릅니다.
+# 1단계(00_mock_basics.py, 01_mock_test.py)는 터미널에서, 4단계(04_screen.py)는 화면에서 확인하므로 보낼 요청이 없습니다.
+# {"detail": "Not Found"} 가 나오면 서버에 그 주소가 없는 것입니다. 실행 중인 서버의 파일과 TODO 의 데코레이터를 확인합니다.
+
+@host = http://127.0.0.1:8000
+
+### ========== 2단계: 02_async.py ==========
+
+# 요청 하나는 둘 다 2초입니다. 다섯 개를 동시에 보낼 때의 차이는 measure.py 로 봅니다
+
+### 동기 호출로 2초 기다리기: 200
+GET {{host}}/sync
+
+### 비동기 호출로 2초 기다리기: 200
+GET {{host}}/async
+
+### ========== TODO 4 배송 상태 묻기 ==========
+
+### 택배사에 배송 상태 묻기: 200. 기다리는 동안 다른 요청도 받는지는 measure.py 로 봅니다
+GET {{host}}/delivery
+
+### ========== TODO 5 책 추천 ==========
+
+### 질문에 맞는 책 추천: 200, answer 에 책 제목이 있는지 보기
+GET {{host}}/recommend?question=프로그래밍을 처음 배워요
+
+### 질문 없이 보내기: 422
+GET {{host}}/recommend
+
+### ========== 3단계: 03_sse.py ==========
+# Send Request 는 응답이 끝난 뒤 이벤트를 한꺼번에 보여 줍니다. 여기서는 상태 코드, 헤더, 이벤트의 순서를 봅니다
+# 이벤트가 하나씩 오는 것은 "하나씩 보기" 의 주소를 크롬 주소창에 넣거나, 다른 터미널에서 uv run python measure.py /count/stream 으로 봅니다
+
+### 이벤트 여섯 건: 200, token 다섯 개 뒤에 done 하나
+# 하나씩 보기: http://127.0.0.1:8000/count/stream
+GET {{host}}/count/stream
+
+### 주문의 배송 조회: 200, status 하나 뒤에 done 하나
+# 하나씩 보기: http://127.0.0.1:8000/orders/501/delivery/stream
+GET {{host}}/orders/501/delivery/stream
+
+### 없는 주문: 404, 이벤트 대신 안내 문장이 오는지 보기
+GET {{host}}/orders/999/delivery/stream
+
+### 책 소개를 한 번에 받기: 200
+GET {{host}}/books/12/intro
+
+### 없는 책: 404
+GET {{host}}/books/999/intro
+
+### ========== TODO 6 그래프의 진행 상황을 이벤트로 ==========
+
+### 배송 문의: 200, status 둘 뒤에 done 하나
+# 하나씩 보기: http://127.0.0.1:8000/chat/stream?question=배송이 언제 오는지 알려주세요.
+GET {{host}}/chat/stream?question=주문한 책 언제 와요?
+
+### 상담원 연결: 200, 찾는 노드를 지나지 않아 status 하나 뒤에 done 하나
+GET {{host}}/chat/stream?question=상담원과 이야기하고 싶어요
+
+### 질문 없이 보내기: 422, 이벤트 대신 안내가 오는지 보기
+GET {{host}}/chat/stream
+
+### ========== TODO 7 책 소개를 실시간으로 ==========
+
+### 책 소개를 쓰는 대로 받기: 200, token 여러 개 뒤에 done 하나
+# 하나씩 보기: http://127.0.0.1:8000/books/12/intro/stream
+GET {{host}}/books/12/intro/stream
+
+### 없는 책: 404, 이벤트 대신 안내 문장이 오는지 보기
+GET {{host}}/books/999/intro/stream
+
+### ========== TODO 8 오류를 이벤트로 ==========
+
+### 글을 쓰다 오류가 나는 답: 200, 고치기 전에는 token 뒤에 끝나고, 고친 뒤에는 error 로 끝남
+# 하나씩 보기: http://127.0.0.1:8000/broken/stream
+GET {{host}}/broken/stream

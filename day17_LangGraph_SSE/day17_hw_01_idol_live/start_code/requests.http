@@ -1,0 +1,168 @@
+# 버추얼 아이돌 챗봇 API 에 보낼 요청입니다. 서버를 켠 뒤 요청 위의 Send Request 를 누릅니다.
+# 제목의 단계 번호는 어제 과제의 단계입니다. 실시간 대화 요청은 오늘 2단계에서 더합니다.
+
+@host = http://127.0.0.1:8000
+
+### 2단계 1번 아이돌의 2027년 1월 일정
+GET {{host}}/schedules?idol_number=1&month=2027-01
+
+### 2단계 아이돌 목록
+GET {{host}}/idols
+
+### 2단계 없는 아이돌: 404
+GET {{host}}/idols/99
+
+### 2단계 달의 형식이 틀린 요청: 422
+GET {{host}}/schedules?month=1월
+
+### 3단계 팬 가입. 두 번 보내면 409
+POST {{host}}/signup
+Content-Type: application/json
+
+{
+  "login_id": "hong",
+  "password": "hong1234",
+  "nickname": "홍길동"
+}
+
+### 3단계 팬 로그인: 토큰 받기
+# @name fan
+POST {{host}}/login
+Content-Type: application/json
+
+{
+  "login_id": "hong",
+  "password": "hong1234"
+}
+
+### 3단계 틀린 비밀번호: 401
+POST {{host}}/login
+Content-Type: application/json
+
+{
+  "login_id": "hong",
+  "password": "wrong"
+}
+
+### 3단계 내 닉네임과 역할: 위의 팬 로그인을 먼저 보냅니다
+GET {{host}}/me
+Authorization: Bearer {{fan.response.body.$.token}}
+
+### 3단계 토큰 없이 메모 보기: 401
+GET {{host}}/me/memos
+
+### 3단계 매니저 로그인: 토큰 받기
+# @name manager
+POST {{host}}/login
+Content-Type: application/json
+
+{
+  "login_id": "manager",
+  "password": "manager1234"
+}
+
+### 3단계 매니저의 일정 등록. 두 번 보내면 409
+POST {{host}}/manager/schedules
+Content-Type: application/json
+Authorization: Bearer {{manager.response.body.$.token}}
+
+{
+  "idol_number": 1,
+  "title": "깜짝 라이브",
+  "kind": "라이브 방송",
+  "starts_at": "2026-12-29T20:00"
+}
+
+### 3단계 토큰 없는 등록: 401
+POST {{host}}/manager/schedules
+Content-Type: application/json
+
+{
+  "idol_number": 1,
+  "title": "깜짝 라이브",
+  "kind": "라이브 방송",
+  "starts_at": "2026-12-29T21:00"
+}
+
+### 3단계 팬의 일정 등록: 403
+POST {{host}}/manager/schedules
+Content-Type: application/json
+Authorization: Bearer {{fan.response.body.$.token}}
+
+{
+  "idol_number": 1,
+  "title": "깜짝 라이브",
+  "kind": "라이브 방송",
+  "starts_at": "2026-12-29T21:00"
+}
+
+### 3단계 빈 아이디로 가입: 422
+POST {{host}}/signup
+Content-Type: application/json
+
+{
+  "login_id": "",
+  "password": "hong1234",
+  "nickname": "홍길동"
+}
+
+### 3단계 시각의 형식이 틀린 일정: 422
+POST {{host}}/manager/schedules
+Content-Type: application/json
+Authorization: Bearer {{manager.response.body.$.token}}
+
+{
+  "idol_number": 1,
+  "title": "깜짝 라이브",
+  "kind": "라이브 방송",
+  "starts_at": "내일"
+}
+
+### 4단계 대화
+POST {{host}}/chat
+Content-Type: application/json
+Authorization: Bearer {{fan.response.body.$.token}}
+
+{
+  "idol_number": 1,
+  "message": "새벽 라디오 하는 모습 사진으로 보내 줘"
+}
+
+### 4단계 공백만 있는 말: 422
+POST {{host}}/chat
+Content-Type: application/json
+Authorization: Bearer {{fan.response.body.$.token}}
+
+{
+  "idol_number": 1,
+  "message": "   "
+}
+
+### 4단계 없는 아이돌: 404
+POST {{host}}/chat
+Content-Type: application/json
+Authorization: Bearer {{fan.response.body.$.token}}
+
+{
+  "idol_number": 99,
+  "message": "안녕"
+}
+
+### 4단계 1번 아이돌과 나눈 대화와 받은 사진
+GET {{host}}/me/messages?idol_number=1
+Authorization: Bearer {{fan.response.body.$.token}}
+
+### 4단계 없는 아이돌의 대화: 404
+GET {{host}}/me/messages?idol_number=99
+Authorization: Bearer {{fan.response.body.$.token}}
+
+### 4단계 토큰 없이 대화 보기: 401
+GET {{host}}/me/messages?idol_number=1
+
+### 4단계 나에 대해 기억하는 것
+GET {{host}}/me/memos
+Authorization: Bearer {{fan.response.body.$.token}}
+
+### 4단계 기억한 것 지우기: 주소의 1 을 위에서 본 memo_number 로 바꿉니다. 없는 번호나 다른 팬의 메모는 404
+DELETE {{host}}/me/memos/1
+Authorization: Bearer {{fan.response.body.$.token}}
